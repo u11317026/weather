@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 氣象站</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #74ebd5 0%, #9face6 100%);
+            --card-bg: rgba(255, 255, 255, 0.9);
+        }
+        body {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+        }
+        .weather-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 350px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+        h2 { margin: 0; color: #333; }
+        .temp {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #4285f4;
+            margin: 10px 0;
+        }
+        .desc {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 20px;
+            text-transform: capitalize;
+        }
+        .details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+        }
+        .detail-item span {
+            display: block;
+            font-size: 0.8rem;
+            color: #888;
+        }
+        .detail-item strong { font-size: 1.1rem; color: #444; }
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 50px;
+            background: #4285f4;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        button:hover { background: #3367d6; }
+        .loading { font-style: italic; color: #888; }
+    </style>
+</head>
+<body>
+
+<div class="weather-card">
+    <h2 id="location">探測位置中...</h2>
+    <div id="weather-content">
+        <p class="loading">正在請求 GPS 定位權限並獲取氣象數據...</p>
+    </div>
+    <button onclick="getLocation()">更新天氣</button>
+</div>
+
+<script>
+    function getLocation() {
+        const content = document.getElementById('weather-content');
+        content.innerHTML = '<p class="loading">更新中...</p>';
+        
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(fetchWeather, handleError);
+        } else {
+            content.innerHTML = "您的瀏覽器不支援定位功能。";
+        }
+    }
+
+    async function fetchWeather(position) {
+        const lat = position.coords.latitude.toFixed(2);
+        const lon = position.coords.longitude.toFixed(2);
+        document.getElementById('location').innerText = `緯度: ${lat}, 經度: ${lon}`;
+
+        try {
+            // 使用 7-Timer API (不需要 API Key，回傳 JSON)
+            const response = await fetch(`https://www.7timer.info/bin/astro.php?lon=${lon}&lat=${lat}&ac=0&unit=metric&output=json`);
+            const data = await response.json();
+            
+            // 取得第一筆數據 (當前預測)
+            const current = data.dataseries[0];
+            updateUI(current);
+        } catch (error) {
+            document.getElementById('weather-content').innerHTML = "獲取數據失敗，請稍後再試。";
+        }
+    }
+
+    function updateUI(data) {
+        const content = document.getElementById('weather-content');
+        // 簡單判斷雲量描述
+        let cloudDesc = data.cloudcover < 3 ? "晴朗" : (data.cloudcover < 6 ? "多雲" : "陰天");
+        
+        content.innerHTML = `
+            <div class="temp">${data.temp2m}°C</div>
+            <div class="desc">天氣狀況：${cloudDesc}</div>
+            <div class="details">
+                <div class="detail-item">
+                    <span>濕度</span>
+                    <strong>${data.rh2m}</strong>
+                </div>
+                <div class="detail-item">
+                    <span>風速</span>
+                    <strong>${data.wind10m.speed} 級</strong>
+                </div>
+            </div>
+        `;
+    }
+
+    function handleError(error) {
+        document.getElementById('weather-content').innerHTML = `定位失敗: ${error.message}<br>請確保已開啟 GPS 並允許瀏覽器存取。`;
+    }
+
+    // 初始化啟動
+    window.onload = getLocation;
+</script>
+
+</body>
+</html>
